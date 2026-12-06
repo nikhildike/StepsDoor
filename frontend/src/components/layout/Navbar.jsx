@@ -14,6 +14,8 @@ import { useAuthStore } from '@/store/authStore'
 import { useAuth } from '@/hooks/useAuth'
 import { useTheme } from '@/hooks/useTheme'
 import GlobalSearch from '@/components/layout/GlobalSearch'
+import logoLight from '@/assets/stepsdoor logo light background.jpg'
+import logoDark  from '@/assets/stepsdoor logo dark background.jpg'
 
 // Primary nav links. `companyOnly: true` marks links (Pricing) that should
 // only be shown to anonymous visitors and signed-in company users, not to
@@ -55,7 +57,14 @@ export default function Navbar() {
   return (
     <header className="hidden md:block border-b bg-white sticky top-0 z-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        <Link to="/" className="text-xl font-bold text-primary">StepsDoor</Link>
+        {/* Logo — fills the full navbar height (cut to cut); switches light/dark variant with theme */}
+        <Link to="/" className="h-full flex items-center">
+          <img
+            src={theme === 'dark' ? logoDark : logoLight}
+            alt="StepsDoor"
+            className="h-full w-auto object-contain"
+          />
+        </Link>
 
         <nav className="flex items-center gap-6 text-sm font-medium">
           {/* Primary nav links, filtered by role above; active route is highlighted via NavLink's isActive */}

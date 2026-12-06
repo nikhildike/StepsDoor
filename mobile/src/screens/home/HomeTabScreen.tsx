@@ -12,6 +12,13 @@
  * This is deliberately about newly-posted content, not the job seeker's
  * own browsing history (there is no view-tracking here).
  *
+ * Signed-in job seekers also get their dashboard at the top of the feed
+ * (`SeekerSummary`: Saved Jobs / Active Alerts / New Jobs Today cards and the
+ * newest jobs matching their alerts), and contractors theirs (`ContractorSummary`:
+ * New Today / Saved Tenders / Tender Alerts and the tenders matching their
+ * alerts) — shown even when the feed is empty. Each renders nothing for other
+ * accounts. Tender cards here have bookmark toggles.
+ *
  * Unlike the old job-only search, typing here searches *every* browsable
  * section at once — Jobs (API), Tenders (API), and the static Shopping
  * directory (client-side filter of `ShoppingScreen`'s exported
@@ -28,6 +35,9 @@ import { tenderService } from '@/services/tenderService';
 import { useJobs } from '@/hooks/useJobs';
 import { useAuth } from '@/hooks/useAuth';
 import { MembersOnly } from '@/components/common/MembersOnly';
+import { SeekerSummary } from '@/components/home/SeekerSummary';
+import { ContractorSummary } from '@/components/home/ContractorSummary';
+import { useSavedTenders } from '@/hooks/useSavedTenders';
 import { JobCard } from '@/components/jobs/JobCard';
 import { TenderCard } from '@/components/tenders/TenderCard';
 import { ALL_STORES, ALL_RETAIL_STORES, StoreEntry } from '@/screens/shopping/ShoppingScreen';
@@ -227,6 +237,11 @@ export function HomeTabScreen() {
   // instead of the default jobs/stores/offers feed.
   const { user, isAuthenticated } = useAuth();
   const isContractor = !!user?.is_contractor;
+  // Bookmark toggles on tender cards (search results and the contractor feed).
+  const savedTenders = useSavedTenders();
+  const tenderSave = (id: number) => (savedTenders.canSave
+    ? { saved: savedTenders.isSaved(id), pending: savedTenders.isPending(id), onToggle: () => savedTenders.toggleSave(id) }
+    : null);
 
   // Tender search results — fetched from the API whenever the shared
   // search text changes and is non-empty (mirrors TendersScreen's own
@@ -383,7 +398,7 @@ export function HomeTabScreen() {
               <View style={styles.section}>
                 <Text style={styles.sectionHeading}>Tenders ({tenderResults.length})</Text>
                 {tenderResults.map((tender) => (
-                  <TenderCard key={tender.id} tender={tender} onPress={() => openTender(tender.id)} />
+                  <TenderCard key={tender.id} tender={tender} onPress={() => openTender(tender.id)} save={tenderSave(tender.id)} />
                 ))}
               </View>
             )}
@@ -397,26 +412,31 @@ export function HomeTabScreen() {
             )}
           </ScrollView>
         )
-      ) : feedLoading ? (
-        <Spinner />
-      ) : !hasFeedContent ? (
-        <EmptyState
-          title="Nothing new yet"
-          description={
-            isContractor
-              ? 'Check back soon for new government tenders.'
-              : 'Check back soon for new jobs, stores, and offers.'
-          }
-        />
       ) : (
         <ScrollView contentContainerStyle={styles.list}>
-          {isContractor ? (
+          {/* Dashboards (stat cards + listings matching their alerts): job seekers get
+              SeekerSummary, contractors ContractorSummary. Above the feed and outside its
+              loading/empty states, so they always show. */}
+          <SeekerSummary />
+          <ContractorSummary />
+          {feedLoading ? (
+            <Spinner />
+          ) : !hasFeedContent ? (
+            <EmptyState
+              title="Nothing new yet"
+              description={
+                isContractor
+                  ? 'Check back soon for new government tenders.'
+                  : 'Check back soon for new jobs, stores, and offers.'
+              }
+            />
+          ) : isContractor ? (
             // Contractor dashboard: show new tenders instead of jobs/stores/offers.
             latestTenders.length > 0 && (
               <View style={styles.section}>
                 <Text style={styles.sectionHeading}>New Tenders</Text>
                 {latestTenders.map((tender) => (
-                  <TenderCard key={tender.id} tender={tender} onPress={() => openTender(tender.id)} />
+                  <TenderCard key={tender.id} tender={tender} onPress={() => openTender(tender.id)} save={tenderSave(tender.id)} />
                 ))}
               </View>
             )

@@ -9,9 +9,9 @@
  * known from the very first screen, then reports completion via `onReady`.
  */
 import React, { useEffect } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, Image, StyleSheet } from 'react-native';
 import { useThemeColors, ThemeColors } from '@/theme/colors';
-import { FontSize, FontWeight } from '@/theme/typography';
+import { FontSize } from '@/theme/typography';
 import { useAuthStore } from '@/store/authStore';
 import { useThemeStore } from '@/store/themeStore';
 
@@ -48,7 +48,12 @@ export function SplashScreen({ onReady }: Props) {
 
   return (
     <View style={styles.container}>
-      <Text style={styles.logo}>StepsDoor</Text>
+      {/* Dark-background logo — matches the primary-colour splash background */}
+      <Image
+        source={require('../../../assets/stepsdoor logo1 dark background.jpg')}
+        style={styles.logo}
+        resizeMode="contain"
+      />
       <Text style={styles.tagline}>Jobs & Tenders in India</Text>
     </View>
   );
@@ -56,6 +61,7 @@ export function SplashScreen({ onReady }: Props) {
 
 const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
-  logo: { fontSize: FontSize['3xl'], fontWeight: FontWeight.bold, color: Colors.white },
-  tagline: { fontSize: FontSize.base, color: 'rgba(255,255,255,0.8)', marginTop: 8 },
+  // Fixed width with auto-proportioned height; resizeMode="contain" handles the aspect ratio
+  logo: { width: 240, height: 100 },
+  tagline: { fontSize: FontSize.base, color: 'rgba(255,255,255,0.8)', marginTop: 16 },
 });

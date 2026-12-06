@@ -4,12 +4,18 @@
  * Route: `/seeker` or `/seeker/overview` (index route under the seeker account layout).
  * Access: any authenticated user (ProtectedRoute checks token only, not role).
  *
- * Job seekers see: Saved Jobs count, Active Alerts count, New Jobs Today count,
- * a saved-jobs preview, and a latest-job-openings preview.
+ * Job seekers see: stat cards from GET /api/jobseekers/stats/ — Saved Jobs (all
+ * kinds), Active Alerts (with how many open jobs they match) and New Jobs Today
+ * (open jobs added since midnight IST across StepsDoor, company careers pages
+ * and govt jobs) — each linking to its page; "Jobs matching your alerts"
+ * (`AlertMatches`); a saved-jobs preview; govt jobs closing soon; and the latest
+ * StepsDoor job openings.
  *
- * Contractors see: New Tenders count, Tender Alerts count, Open Tenders count,
- * a recent-tenders preview, and a tender-alerts preview — all job-seeker-specific
- * widgets are hidden for them.
+ * Contractors see: stat cards from GET /api/tenders/stats/ — New Today, Saved
+ * Tenders, Tender Alerts (with how many open tenders they match) and Open
+ * Tenders — each linking to its page; "Tenders matching your alerts"
+ * (`TenderAlertMatches`); and a recent-tenders preview. Job-seeker widgets are
+ * hidden for them.
  */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -21,6 +27,10 @@ import { govtJobService } from '@/services/govtJobService'
 import { deadlineInfo, DEADLINE_BADGE } from '@/utils/deadline'
 import { useAuthStore } from '@/store/authStore'
 import { formatDate } from '@/utils/formatDate'
+import { AlertMatches } from '@/components/alerts/AlertMatches'
+import { useSavedJobs } from '@/hooks/useSavedJobs'
+import { useSavedTenders } from '@/hooks/useSavedTenders'
+import { TenderAlertMatches } from '@/components/tenders/TenderAlertMatches'
 
 // Maps backend job_type enum values to human-readable labels for display.
 const JOB_TYPE_LABELS = {
@@ -29,14 +39,15 @@ const JOB_TYPE_LABELS = {
 }
 
 /**
- * Renders the contractor's personalized dashboard: tender stat cards, a
- * recent-tenders preview table, and a tender-alerts preview. Replaces all
- * job-seeker-specific content (Saved Jobs, New Jobs Today, etc.) when the
- * logged-in user has `is_contractor = true`.
+ * Renders the contractor's dashboard: stat cards from GET /api/tenders/stats/
+ * (each linking to its page), "Tenders matching your alerts", and the most
+ * recent tenders.
  *
- * @param {{ name: string, tenders: Array, tenderAlerts: Array }} props
+ * @param {{ name: string, stats: object|null, tenders: Array }} props
+ *   `stats` is the /tenders/stats/ response (null while loading or if it failed).
  */
-function ContractorDashboard({ name, tenders, tenderAlerts }) {
+function ContractorDashboard({ name, stats, tenders }) {
+  const tenderSaves = useSavedTenders() // save toggles on the alert matches
   return (
     <div className="space-y-8">
       <div>
@@ -44,30 +55,33 @@ function ContractorDashboard({ name, tenders, tenderAlerts }) {
         <p className="text-muted-foreground mt-1">Here's the latest tender activity.</p>
       </div>
 
-      {/* Stat cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-xl border border-border p-6 flex items-center gap-4">
-          <div className="p-3 rounded-lg bg-blue-500"><FileText className="h-6 w-6 text-white" /></div>
-          <div>
-            <p className="text-sm text-muted-foreground">New Tenders</p>
-            {/* tenders is capped at 5 by page_size; the "+" signals there may be more */}
-            <p className="text-2xl font-bold">{tenders.length > 0 ? `${tenders.length}+` : '0'}</p>
-          </div>
+      {/* Stat cards — each links to the page with the details. */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard to="/seeker/tenders" icon={FileText} color="bg-blue-500" label="New Today"
+          value={stats?.new_today} note="Tenders added since midnight" />
+        <StatCard to="/seeker/saved-tenders" icon={Bookmark} color="bg-amber-500" label="Saved Tenders"
+          value={stats?.saved_tenders} note="Tap the bookmark on any tender" />
+        <StatCard to="/seeker/alerts" icon={Bell} color="bg-purple-500" label="Tender Alerts"
+          value={stats?.active_alerts}
+          note={stats?.active_alerts ? `${stats.alert_matches.toLocaleString('en-IN')} matching open tenders` : 'Save a keyword to track tenders'} />
+        <StatCard to="/seeker/tenders" icon={Briefcase} color="bg-green-500" label="Open Tenders"
+          value={stats?.open_tenders} note="Still accepting bids" />
+      </div>
+
+      {/* Tenders matching the contractor's active alerts (or a prompt to create one). */}
+      <div className="bg-white rounded-xl border border-border">
+        <div className="p-5 border-b flex items-center justify-between">
+          <h2 className="font-semibold flex items-center gap-2"><Bell className="h-4 w-4 text-primary" /> Tenders matching your alerts</h2>
+          <Link to="/seeker/alerts" className="text-sm text-primary hover:underline">Manage alerts</Link>
         </div>
-        <div className="bg-white rounded-xl border border-border p-6 flex items-center gap-4">
-          <div className="p-3 rounded-lg bg-purple-500"><Bell className="h-6 w-6 text-white" /></div>
-          <div>
-            <p className="text-sm text-muted-foreground">Tender Alerts</p>
-            <p className="text-2xl font-bold">{tenderAlerts.filter(a => a.is_active !== false).length}</p>
+        {stats && stats.active_alerts === 0 ? (
+          <div className="p-8 text-center text-sm text-muted-foreground">
+            Save a keyword like &quot;road construction&quot; and every matching open tender shows up here.
+            <div className="mt-3"><Link to="/seeker/alerts" className="text-primary hover:underline">Create a tender alert →</Link></div>
           </div>
-        </div>
-        <div className="bg-white rounded-xl border border-border p-6 flex items-center gap-4">
-          <div className="p-3 rounded-lg bg-green-500"><Briefcase className="h-6 w-6 text-white" /></div>
-          <div>
-            <p className="text-sm text-muted-foreground">Open Tenders</p>
-            <p className="text-2xl font-bold">{tenders.length > 0 ? `${tenders.length}+` : '0'}</p>
-          </div>
-        </div>
+        ) : (
+          <TenderAlertMatches limit={5} saves={tenderSaves} emptyText="No open tenders match your alerts yet." />
+        )}
       </div>
 
       {/* Recent tenders preview */}
@@ -107,46 +121,41 @@ function ContractorDashboard({ name, tenders, tenderAlerts }) {
           </div>
         )}
       </div>
-
-      {/* Tender alerts preview — only rendered when the contractor has at least one alert configured. */}
-      {tenderAlerts.length > 0 && (
-        <div className="bg-white rounded-xl border border-border">
-          <div className="p-5 border-b flex items-center justify-between">
-            <h2 className="font-semibold">Your Tender Alerts</h2>
-            <Link to="/seeker/alerts" className="text-sm text-primary hover:underline">Manage</Link>
-          </div>
-          <div className="divide-y">
-            {tenderAlerts.slice(0, 3).map(alert => (
-              <div key={alert.id} className="px-5 py-4 flex items-center justify-between">
-                <div>
-                  <p className="font-medium text-sm">{alert.keyword || 'All tenders'}</p>
-                  {alert.state && (
-                    <p className="text-xs text-muted-foreground mt-0.5">{alert.state}</p>
-                  )}
-                </div>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                  alert.is_active !== false
-                    ? 'bg-green-100 text-green-700'
-                    : 'bg-gray-100 text-gray-500'
-                }`}>
-                  {alert.is_active !== false ? 'Active' : 'Paused'}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   )
 }
 
 /**
- * Renders the seeker's personalized dashboard: stat cards, a saved-jobs
- * preview, and a preview of the most recent job listings.
- *
- * @param {{ name: string, savedJobs: Array, alerts: Array, recentJobs: Array }} props
+ * One stat card: icon, label, the number and a short note, linking to the page
+ * that shows the details. `value` is null while the stats are loading.
  */
-function SeekerDashboard({ name, savedJobs, alerts, recentJobs, govtJobs }) {
+function StatCard({ to, icon: Icon, color, label, value, note }) {
+  return (
+    <Link to={to} className="bg-white rounded-xl border border-border p-6 flex items-center gap-4 hover:shadow-md transition-shadow">
+      <div className={`p-3 rounded-lg ${color}`}><Icon className="h-6 w-6 text-white" /></div>
+      <div className="min-w-0">
+        <p className="text-sm text-muted-foreground">{label}</p>
+        <p className="text-2xl font-bold">{value == null ? '–' : value.toLocaleString('en-IN')}</p>
+        {note && <p className="text-xs text-muted-foreground truncate">{note}</p>}
+      </div>
+    </Link>
+  )
+}
+
+/**
+ * Renders the seeker's personalized dashboard: stat cards, the jobs matching
+ * their alerts, a saved-jobs preview, govt jobs closing soon and the latest
+ * StepsDoor job openings.
+ *
+ * @param {{ name: string, stats: object|null, savedJobs: Array, recentJobs: Array, govtJobs: Array }} props
+ *   `stats` is the /jobseekers/stats/ response (null while loading or if it failed).
+ */
+function SeekerDashboard({ name, stats, savedJobs, recentJobs, govtJobs }) {
+  const saves = useSavedJobs() // save toggles on the alert matches
+  const today = stats?.new_jobs_today
+  const todayNote = today && today.total > 0
+    ? [today.company && `${today.company} company`, today.govt && `${today.govt} govt`, today.job && `${today.job} StepsDoor`].filter(Boolean).join(' · ')
+    : 'Since midnight'
   return (
     <div className="space-y-8">
       <div>
@@ -154,29 +163,31 @@ function SeekerDashboard({ name, savedJobs, alerts, recentJobs, govtJobs }) {
         <p className="text-muted-foreground mt-1">Here's what's happening with your job search.</p>
       </div>
 
-      {/* Stat cards */}
+      {/* Stat cards — each links to the page with the details. */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-xl border border-border p-6 flex items-center gap-4">
-          <div className="p-3 rounded-lg bg-blue-500"><Bookmark className="h-6 w-6 text-white" /></div>
-          <div>
-            <p className="text-sm text-muted-foreground">Saved Jobs</p>
-            <p className="text-2xl font-bold">{savedJobs.length}</p>
-          </div>
+        <StatCard to="/seeker/saved" icon={Bookmark} color="bg-blue-500" label="Saved Jobs"
+          value={stats?.saved_jobs} note="Tap the bookmark on any job" />
+        <StatCard to="/seeker/alerts" icon={Bell} color="bg-purple-500" label="Active Alerts"
+          value={stats?.active_alerts}
+          note={stats?.active_alerts ? `${stats.alert_matches.toLocaleString('en-IN')} matching open jobs` : 'Save a keyword to track jobs'} />
+        <StatCard to="/seeker/browse-jobs" icon={Briefcase} color="bg-green-500" label="New Jobs Today"
+          value={today?.total} note={todayNote} />
+      </div>
+
+      {/* Jobs matching the seeker's active alerts (or a prompt to create one). */}
+      <div className="bg-white rounded-xl border border-border">
+        <div className="p-5 border-b flex items-center justify-between">
+          <h2 className="font-semibold flex items-center gap-2"><Bell className="h-4 w-4 text-primary" /> Jobs matching your alerts</h2>
+          <Link to="/seeker/alerts" className="text-sm text-primary hover:underline">Manage alerts</Link>
         </div>
-        <div className="bg-white rounded-xl border border-border p-6 flex items-center gap-4">
-          <div className="p-3 rounded-lg bg-purple-500"><Bell className="h-6 w-6 text-white" /></div>
-          <div>
-            <p className="text-sm text-muted-foreground">Active Alerts</p>
-            <p className="text-2xl font-bold">{alerts.filter(a => a.is_active).length}</p>
+        {stats && stats.active_alerts === 0 ? (
+          <div className="p-8 text-center text-sm text-muted-foreground">
+            Save a keyword like &quot;data analyst&quot; and every matching job — StepsDoor, company and government — shows up here.
+            <div className="mt-3"><Link to="/seeker/alerts" className="text-primary hover:underline">Create an alert →</Link></div>
           </div>
-        </div>
-        <div className="bg-white rounded-xl border border-border p-6 flex items-center gap-4">
-          <div className="p-3 rounded-lg bg-green-500"><Briefcase className="h-6 w-6 text-white" /></div>
-          <div>
-            <p className="text-sm text-muted-foreground">New Jobs Today</p>
-            <p className="text-2xl font-bold">{recentJobs.length}+</p>
-          </div>
-        </div>
+        ) : (
+          <AlertMatches limit={5} saves={saves} emptyText="No open jobs match your alerts yet." />
+        )}
       </div>
 
       {/* Saved jobs preview: only rendered when the seeker has at least one saved job. */}
@@ -286,43 +297,42 @@ export default function SeekerOverview() {
   const [profile, setProfile] = useState(null)
   // Seeker-only state.
   const [savedJobs, setSavedJobs] = useState([])
-  const [alerts, setAlerts] = useState([])
+  const [stats, setStats] = useState(null) // /jobseekers/stats/ counts for the stat cards
   const [recentJobs, setRecentJobs] = useState([])
   const [govtJobs, setGovtJobs] = useState([]) // open govt jobs with the nearest deadlines (seekers)
   // Contractor-only state.
   const [tenders, setTenders] = useState([])
-  const [tenderAlerts, setTenderAlerts] = useState([])
+  const [tenderStats, setTenderStats] = useState(null) // /tenders/stats/ counts for the contractor stat cards
   // True while the initial combined fetch is in flight.
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     if (isContractor) {
-      // Contractors need recent tenders and their tender alerts, not saved
-      // jobs or job listings. Profile is still fetched for the greeting name.
-      // Each request fails on its own (empty section) — one failing call used to blank the
-      // whole dashboard (e.g. "0 tenders" while /tenders/alerts/ was 404ing).
+      // Contractors need tender counts and recent tenders, not saved jobs or job
+      // listings. Profile is still fetched for the greeting name. Each request fails
+      // on its own (empty section) — one failing call must not blank the dashboard.
       Promise.all([
         seekerService.profile().catch(() => ({ data: null })),
         tenderService.list({ page_size: 5 }).catch(() => ({ data: [] })),
-        tenderService.alerts().catch(() => ({ data: [] })),
-      ]).then(([p, t, ta]) => {
+        tenderService.stats().catch(() => ({ data: null })),
+      ]).then(([p, t, st]) => {
         setProfile(p.data)
         setTenders(t.data.results ?? t.data)
-        setTenderAlerts(ta.data.results ?? ta.data)
+        setTenderStats(st.data)
       }).finally(() => setLoading(false))
     } else {
-      // Job seekers: profile, saved jobs, job alerts, and recent job listings.
-      // GET /jobseekers/profiles/me/, /jobseekers/saved-jobs/, /alerts/, /jobs/?page_size=5
+      // Job seekers: profile, stat-card counts, saved jobs, and recent job listings.
+      // GET /jobseekers/profiles/me/, /jobseekers/stats/, /jobseekers/saved-jobs/, /jobs/?page_size=5
       // Each request fails on its own (empty section) rather than blanking the dashboard.
       Promise.all([
         seekerService.profile().catch(() => ({ data: null })),
+        seekerService.stats().catch(() => ({ data: null })),
         seekerService.savedJobs().catch(() => ({ data: [] })),
-        seekerService.alerts().catch(() => ({ data: [] })),
         jobService.list({ page_size: 5 }).catch(() => ({ data: [] })),
-      ]).then(([p, s, a, j]) => {
+      ]).then(([p, st, s, j]) => {
         setProfile(p.data)
+        setStats(st.data)
         setSavedJobs(s.data.results ?? s.data)
-        setAlerts(a.data.results ?? a.data)
         setRecentJobs(j.data.results ?? j.data)
       }).finally(() => setLoading(false))
     }
@@ -348,8 +358,8 @@ export default function SeekerOverview() {
   if (loading) return <div className="text-muted-foreground">Loading...</div>
 
   return isContractor ? (
-    <ContractorDashboard name={name} tenders={tenders} tenderAlerts={tenderAlerts} />
+    <ContractorDashboard name={name} stats={tenderStats} tenders={tenders} />
   ) : (
-    <SeekerDashboard name={name} savedJobs={savedJobs} alerts={alerts} recentJobs={recentJobs} govtJobs={govtJobs} />
+    <SeekerDashboard name={name} stats={stats} savedJobs={savedJobs} recentJobs={recentJobs} govtJobs={govtJobs} />
   )
 }

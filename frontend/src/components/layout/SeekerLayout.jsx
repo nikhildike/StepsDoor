@@ -6,7 +6,7 @@
  * signed-in user's role:
  *
  *   Job seeker:  Dashboard · Jobs (private / companies / govt / freelancing tabs) · Saved Jobs · Alerts · My Profile
- *   Contractor:  Dashboard · Tenders · Tender Alerts · Post a Job · My Jobs · My Profile
+ *   Contractor:  Dashboard · Tenders · Saved Tenders · Tender Alerts · Post a Job · My Jobs · My Profile
  *   (plus Shopping / Retail Stores / Services for both)
  *
  * From the md breakpoint (768px) up the sidebar is always open beside the
@@ -46,6 +46,7 @@ const SEEKER_NAV = [
 const CONTRACTOR_NAV = [
   { to: '/seeker',          label: 'Dashboard',     icon: LayoutDashboard, end: true },
   { to: '/seeker/tenders',  label: 'Tenders',       icon: FileText },
+  { to: '/seeker/saved-tenders', label: 'Saved Tenders', icon: Bookmark },
   { to: '/seeker/alerts',   label: 'Tender Alerts', icon: Bell },
   { to: '/seeker/post-job', label: 'Post a Job',    icon: PlusCircle },
   { to: '/seeker/jobs',     label: 'My Jobs',       icon: Briefcase },
@@ -132,8 +133,8 @@ function SidebarContent({ user, signOut, onClose, navItems }) {
  * Layout route for /seeker/* pages (job seekers and contractors). A top bar
  * (branding + role) sits above a sidebar and the page content:
  *   - Desktop/tablet (md, 768px+): the sidebar is always open, as a column
- *     beside the content — the same as the company (DashboardLayout) and store
- *     (StoreLayout) dashboards.
+ *     beside the content — the same as the company and store-owner dashboards
+ *     (both DashboardLayout).
  *   - Phones: the sidebar is a slide-over drawer opened by the burger button;
  *     it closes on navigation (route change) or a tap on the backdrop.
  *
