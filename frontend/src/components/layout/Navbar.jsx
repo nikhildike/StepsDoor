@@ -59,10 +59,12 @@ export default function Navbar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         {/* Logo — fills the full navbar height (cut to cut); switches light/dark variant with theme */}
         <Link to="/" className="h-full flex items-center">
+          {/* Gradient mask fades all four edges so the JPG background blends
+              into the navbar colour regardless of which logo variant is shown */}
           <img
             src={theme === 'dark' ? logoDark : logoLight}
             alt="StepsDoor"
-            className="h-full w-auto object-contain"
+            className="h-full w-auto object-contain [mask-image:radial-gradient(ellipse_80%_80%_at_50%_50%,black_55%,transparent_100%)]"
           />
         </Link>
 

@@ -61,7 +61,17 @@ export function SplashScreen({ onReady }: Props) {
 
 const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
-  // Fixed width with auto-proportioned height; resizeMode="contain" handles the aspect ratio
-  logo: { width: 240, height: 100 },
+  // Fixed width with auto-proportioned height; resizeMode="contain" handles the aspect ratio.
+  // The shadow creates a soft glow that matches the primary background, blurring the JPG edges
+  // into the splash colour so the logo looks like it belongs rather than a pasted rectangle.
+  logo: {
+    width: 240,
+    height: 100,
+    shadowColor: '#1a56db',   // close to Colors.primary — blurs the border into the background
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 1,
+    shadowRadius: 18,
+    elevation: 0,             // Android elevation casts a directional shadow — keep it off here
+  },
   tagline: { fontSize: FontSize.base, color: 'rgba(255,255,255,0.8)', marginTop: 16 },
 });
