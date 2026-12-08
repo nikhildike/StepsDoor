@@ -5,10 +5,12 @@
  * store-owner sections), the layout wrapper each section renders inside,
  * and the `ProtectedRoute` guard used to gate authenticated sections by
  * role. Also bootstraps the Cuelinks affiliate-link script on mount.
+ * Shows `SplashScreen` on first load (blurred logo intro) and removes it
+ * once the exit animation finishes.
  *
  * Rendered by main.jsx inside `BrowserRouter` + `ThemeProvider`.
  */
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore'
 
@@ -54,7 +56,8 @@ import StoreSubscription from '@/pages/store/StoreSubscription'
 import StoreAccount from '@/pages/store/StoreAccount'
 
 // Layout
-import PublicLayout from '@/components/layout/PublicLayout'
+import PublicLayout   from '@/components/layout/PublicLayout'
+import SplashScreen   from '@/components/ui/SplashScreen'
 import DashboardLayout from '@/components/layout/DashboardLayout'
 import SeekerLayout from '@/components/layout/SeekerLayout'
 import JobsLayout from '@/components/layout/JobsLayout'
@@ -100,6 +103,9 @@ function ProtectedRoute({ children, requireCompany = false, requireStore = false
  * Used by: main.jsx, mounted inside `BrowserRouter` + `ThemeProvider`.
  */
 export default function App() {
+  // Show the branded splash screen on first load; set to false once its exit animation completes.
+  const [showSplash, setShowSplash] = useState(true)
+
   // Load Cuelinks auto-affiliate JS once — converts all outbound links on the page at click time.
   // Works for all 500+ Cuelinks merchants including Amazon, Flipkart, Myntra, etc.
   useEffect(() => {
@@ -115,7 +121,10 @@ export default function App() {
   }, [])
 
   return (
-    <Routes>
+    <>
+      {/* Branded intro — unmounted after the exit fade completes (~2.2 s total) */}
+      {showSplash && <SplashScreen onDone={() => setShowSplash(false)} />}
+      <Routes>
       {/* Public routes */}
       <Route element={<PublicLayout />}>
         {/* Home page — no guard */}
@@ -259,6 +268,7 @@ export default function App() {
 
       {/* Catch-all 404 page for any unmatched route — no guard */}
       <Route path="*" element={<NotFound />} />
-    </Routes>
+      </Routes>
+    </>
   )
 }
