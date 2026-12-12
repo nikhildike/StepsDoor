@@ -43,8 +43,8 @@ export function JobsStackNavigator() {
         headerTitleStyle: { fontWeight: '600' },
       }}
     >
-      {/* Route "Home" -> HomeScreen (@/screens/jobs/HomeScreen). Job listing screen, with the Jobs/Govt Jobs/Companies segmented row; header title "Jobs". Entry screen for this stack. */}
-      <Stack.Screen name="Home" component={HomeScreen} options={{ title: 'Jobs' }} />
+      {/* Route "Home" -> HomeScreen (@/screens/jobs/HomeScreen). Job listing screen, with the Jobs/Govt Jobs/Companies segmented row. Entry screen for this stack. The native header is hidden: the screen draws its own compact "Jobs" bar with an expandable search (CompactHeader); `title` still names the screen for back buttons. */}
+      <Stack.Screen name="Home" component={HomeScreen} options={{ title: 'Jobs', headerShown: false }} />
       {/* Route "JobDetail" -> JobDetailScreen (@/screens/jobs/JobDetailScreen). Reached by navigating from a JobCard press on HomeScreen's Jobs segment; header title "Job Detail". */}
       <Stack.Screen name="JobDetail" component={JobDetailScreen} options={{ title: 'Job Detail' }} />
       {/* Route "GovtJobDetail" -> GovtJobDetailScreen (@/screens/govtjobs/GovtJobDetailScreen). Reached by navigating from a card press on HomeScreen's Govt Jobs segment; header title "Job Detail". */}

@@ -1,7 +1,8 @@
 /**
  * ShoppingScreen.tsx
  *
- * Root screen of the "Shopping" bottom tab. Merges what used to be two
+ * Root screen of the "Shopping" bottom tab. A compact blue `CompactHeader`
+ * sits on top; its search icon expands into the store search. Merges what used to be two
  * separate tabs — Shopping (online stores) and Retail (offline retail
  * chains) — behind a persistent "Online Stores" / "Retail Chains"
  * segmented row at the top, the same pattern `HomeScreen` uses for its
@@ -15,7 +16,8 @@
  * "Featured Stores" at the top of that segment.
  *
  * If any subscribed store (in the active segment) has `offers_links` set,
- * a "Special Offers" button appears below the header — tapping it opens a
+ * a "Special Offers" button appears in the light info strip below the
+ * segmented row (next to the store/category count) — tapping it opens a
  * Modal overlay listing every offer link, mirroring the web Shopping/
  * Retail pages' behaviour.
  */
@@ -29,12 +31,12 @@ import {
   SectionList,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { storeService } from '@/services/storeService';
 import { ScreenWrapper } from '@/components/common/ScreenWrapper';
+import { CompactHeader } from '@/components/common/CompactHeader';
 import { useThemeColors, ThemeColors } from '@/theme/colors';
 import { BorderRadius, Spacing } from '@/theme/spacing';
 import { FontSize, FontWeight } from '@/theme/typography';
@@ -555,9 +557,9 @@ type Segment = 'online' | 'retail';
 
 /**
  * Renders the Shopping tab: a persistent "Online Stores" / "Retail Chains"
- * segmented row, a header with the "Special Offers" trigger button (when
- * the active segment's subscribed stores have offer links), a search bar,
- * and a SectionList that shows either the full grouped directory or search
+ * compact header (title + expandable search), the segmented row, an info
+ * strip with the store count and the "Special Offers" trigger button (when
+ * the active segment's subscribed stores have offer links), and a SectionList that shows either the full grouped directory or search
  * results for whichever segment is active. Subscribed StepsDoor stores of
  * both `store_type`s are fetched once on mount (so toggling segments never
  * needs a refetch) and displayed as "Featured Stores" above the directory
@@ -662,6 +664,18 @@ export function ShoppingScreen() {
 
   return (
     <ScreenWrapper>
+      {/* key={segment}: switching segments clears the search (below) and
+          folds the bar's search field back into its icon. */}
+      <CompactHeader
+        key={segment}
+        title={isOnline ? 'Shopping & Stores' : 'Retail Stores'}
+        search={{
+          value: search,
+          onChangeText: setSearch,
+          placeholder: isOnline ? 'Search stores or categories...' : 'Search retail chains or categories...',
+        }}
+      />
+
       {/* Segmented row — always rendered, regardless of which segment is
           active, so switching between Online/Retail never feels like
           leaving this screen (same pattern as HomeScreen's Jobs/Govt
@@ -695,15 +709,12 @@ export function ShoppingScreen() {
         // ── Page header (rendered once above all sections) ───────────────
         ListHeaderComponent={
           <View>
-            {/* Title + subtitle */}
-            <View style={styles.pageHeader}>
-              <Text style={styles.pageTitle}>{isOnline ? 'Shopping & Stores' : 'Retail Stores'}</Text>
-              <Text style={styles.pageSubtitle}>
-                {allStores.length} {isOnline ? 'online stores' : 'offline retail chains'} across {groups.length} categories
-                {' '}— {isOnline ? 'direct links to official Indian shopping sites.' : 'find stores, check websites & locate branches near you.'}
+            {/* Info strip: what this segment lists, plus the Special Offers
+                button (only when offer links exist) — below the blue bar. */}
+            <View style={styles.infoStrip}>
+              <Text style={styles.infoText} numberOfLines={2}>
+                {allStores.length} {isOnline ? 'online stores' : 'retail chains'} · {groups.length} categories
               </Text>
-
-              {/* Special Offers button — only shown when offer links exist */}
               {offerEntries.length > 0 && (
                 <TouchableOpacity
                   style={styles.offersButton}
@@ -717,19 +728,6 @@ export function ShoppingScreen() {
                   </Text>
                 </TouchableOpacity>
               )}
-            </View>
-
-            {/* Search bar */}
-            <View style={styles.searchBar}>
-              <TextInput
-                style={styles.searchInput}
-                placeholder={isOnline ? 'Search stores or categories...' : 'Search retail chains or categories...'}
-                placeholderTextColor={Colors.textMuted}
-                value={search}
-                onChangeText={setSearch}
-                returnKeyType="search"
-                clearButtonMode="while-editing"
-              />
             </View>
 
             {/* Featured subscribed stores for the active segment (only when not searching and data is present) */}
@@ -841,32 +839,24 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
   segmentLabel: { fontSize: FontSize.xs, fontWeight: FontWeight.semibold, color: Colors.primary },
   segmentLabelActive: { color: Colors.white },
 
-  // ── Page header ──────────────────────────────────────────────────────────
-  pageHeader: {
+  // ── Info strip (store count + Special Offers) under the segmented row ──
+  infoStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing[3],
     paddingHorizontal: Spacing[4],
-    paddingTop: Spacing[5],
-    paddingBottom: Spacing[3],
-    backgroundColor: Colors.primary,
+    paddingVertical: Spacing[2],
+    backgroundColor: Colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
   },
-  pageTitle: {
-    fontSize: FontSize.xl,
-    fontWeight: FontWeight.bold,
-    color: Colors.white,
-  },
-  pageSubtitle: {
-    fontSize: FontSize.sm,
-    color: 'rgba(255,255,255,0.8)',
-    marginTop: 4,
-    lineHeight: 18,
-  },
+  infoText: { flex: 1, fontSize: FontSize.xs, color: Colors.textSecondary },
 
   // ── Special Offers trigger button ─────────────────────────────────────────
   offersButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginTop: Spacing[3],
-    alignSelf: 'flex-start',
     backgroundColor: '#FFF7ED', // orange-50 equivalent
     borderWidth: 1,
     borderColor: '#FED7AA',     // orange-200
@@ -884,25 +874,6 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
     fontSize: FontSize.xs,
     color: '#EA580C', // orange-500
     marginLeft: 2,
-  },
-
-  // ── Search bar ────────────────────────────────────────────────────────────
-  searchBar: {
-    paddingHorizontal: Spacing[4],
-    paddingVertical: Spacing[3],
-    backgroundColor: Colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-  },
-  searchInput: {
-    height: 40,
-    backgroundColor: Colors.background,
-    borderRadius: BorderRadius.md,
-    paddingHorizontal: Spacing[3],
-    fontSize: FontSize.sm,
-    color: Colors.text,
-    borderWidth: 1,
-    borderColor: Colors.border,
   },
 
   // ── Featured subscribed stores ────────────────────────────────────────────

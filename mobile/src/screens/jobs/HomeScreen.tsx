@@ -7,7 +7,12 @@
  * never navigates away, so the row (and which segment is highlighted)
  * stays constant no matter which of the three is active.
  *
- * - Jobs: one block — the search box, the "Hiring on StepsDoor" companies row
+ * A compact blue `CompactHeader` ("Jobs") sits above the row; its search icon
+ * expands into the search box of the active segment (Jobs: the shared job
+ * search; Govt Jobs: its own search; Companies keeps the search boxes inside
+ * its sections, so the header shows no icon there).
+ *
+ * - Jobs: one block — the header search, the "Hiring on StepsDoor" companies row
  *   (`HiringCompaniesRow`, narrowed by the same search text, hidden when empty)
  *   and the job list — the same layout as the web Jobs page. A company card
  *   opens StepsDoor's own branded careers page for it (`CompanyCareers`), not
@@ -20,11 +25,11 @@
  * on this same `JobsStackNavigator`. Note: the "StepsDoor" / "Latest Jobs in India"
  * branding header lives on the Home tab now
  * (`screens/home/HomeTabScreen.tsx`), not here. The Jobs segment's search
- * box shares jobStore's `filters.search` state with that Home tab search
+ * shares jobStore's `filters.search` state with that Home tab search
  * box (see `useJobs`) — typing in either updates the same search text.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, FlatList, ScrollView, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
+import { View, Text, FlatList, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useJobs } from '@/hooks/useJobs';
 import { govtJobService } from '@/services/govtJobService';
@@ -33,6 +38,7 @@ import { Spinner } from '@/components/common/Spinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Badge } from '@/components/common/Badge';
 import { ScreenWrapper } from '@/components/common/ScreenWrapper';
+import { CompactHeader, HeaderSearch } from '@/components/common/CompactHeader';
 import { MembersOnly } from '@/components/common/MembersOnly';
 import { useAuth } from '@/hooks/useAuth';
 import { CompanyDirectorySection } from '@/components/companies/CompanyDirectorySection';
@@ -179,8 +185,21 @@ export function HomeScreen({ navigation, route }: { navigation: any; route?: any
       .finally(() => setGovtJobsLoading(false));
   }, [segment, isAuthenticated, govtSearch, govtState, govtCategory]);
 
+  // What the header's search icon searches: the active segment's own text.
+  // Companies (and Govt Jobs for guests, who see MembersOnly) get no icon.
+  const headerSearch: HeaderSearch | undefined =
+    segment === 'jobs'
+      ? { value: filters.search, onChangeText: (text) => setFilters({ search: text }), placeholder: 'Search jobs or companies...' }
+      : segment === 'govtJobs' && isAuthenticated
+        ? { value: govtSearch, onChangeText: setGovtSearch, placeholder: 'Search government jobs...' }
+        : undefined;
+
   return (
     <ScreenWrapper>
+      {/* key={segment}: switching segments resets the bar, so each segment's
+          search opens/closes on its own. */}
+      <CompactHeader key={segment} title="Jobs" search={headerSearch} />
+
       {/* Segmented row — always rendered, regardless of which segment is
           active, so switching between Jobs/Govt Jobs/Companies never
           feels like leaving this screen. */}
@@ -203,15 +222,6 @@ export function HomeScreen({ navigation, route }: { navigation: any; route?: any
 
       {segment === 'jobs' && (
         <>
-          <View style={styles.searchBar}>
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search jobs or companies..."
-              placeholderTextColor={Colors.textMuted}
-              value={filters.search}
-              onChangeText={(text) => setFilters({ search: text })}
-            />
-          </View>
           {/* The list stays mounted while jobs load (spinner in the empty slot), so the
               companies row in its header isn't remounted — and refetched — on every keystroke. */}
           <FlatList
@@ -246,14 +256,8 @@ export function HomeScreen({ navigation, route }: { navigation: any; route?: any
 
       {segment === 'govtJobs' && isAuthenticated && (
         <>
+          {/* Search text comes from the header; only the filters live here. */}
           <View style={styles.searchBar}>
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Search government jobs..."
-              placeholderTextColor={Colors.textMuted}
-              value={govtSearch}
-              onChangeText={setGovtSearch}
-            />
             <View style={styles.filterRow}>
               <FilterPickerButton
                 icon="location-outline"
@@ -337,19 +341,8 @@ const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
   segmentLabelActive: { color: Colors.white },
   list: { padding: Spacing[4] },
 
-  // Govt Jobs segment (searchBar/searchInput also reused by the Jobs
-  // segment's own search box, which has no filter row so `gap` is unused there)
-  searchBar: { padding: Spacing[4], backgroundColor: Colors.surface, borderBottomWidth: 1, borderBottomColor: Colors.border, gap: Spacing[2] },
-  searchInput: {
-    height: 44,
-    backgroundColor: Colors.background,
-    borderRadius: BorderRadius.md,
-    paddingHorizontal: Spacing[4],
-    fontSize: FontSize.base,
-    color: Colors.text,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
+  // Govt Jobs segment's filter strip (its search text is in the header)
+  searchBar: { paddingHorizontal: Spacing[4], paddingVertical: Spacing[2], backgroundColor: Colors.surface, borderBottomWidth: 1, borderBottomColor: Colors.border },
   filterRow: { flexDirection: 'row', gap: Spacing[2] },
   govtCard: {
     backgroundColor: Colors.surface,

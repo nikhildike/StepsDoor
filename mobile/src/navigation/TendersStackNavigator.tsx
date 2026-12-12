@@ -35,8 +35,8 @@ export function TendersStackNavigator() {
         headerTitleStyle: { fontWeight: '600' },
       }}
     >
-      {/* Route "TendersList" -> TendersScreen (@/screens/tenders/TendersScreen). Tender listing screen; header title "Tenders". Entry screen for this stack. */}
-      <Stack.Screen name="TendersList" component={TendersScreen} options={{ title: 'Tenders' }} />
+      {/* Route "TendersList" -> TendersScreen (@/screens/tenders/TendersScreen). Tender listing screen. Entry screen for this stack. The native header is hidden: the screen draws its own compact "Tenders" bar with an expandable search (CompactHeader); `title` still names the screen for back buttons. */}
+      <Stack.Screen name="TendersList" component={TendersScreen} options={{ title: 'Tenders', headerShown: false }} />
       {/* Route "TenderDetail" -> TenderDetailScreen (@/screens/tenders/TenderDetailScreen). Reached by navigating from a TenderCard press on TendersScreen; header title "Tender Detail". */}
       <Stack.Screen name="TenderDetail" component={TenderDetailScreen} options={{ title: 'Tender Detail' }} />
     </Stack.Navigator>

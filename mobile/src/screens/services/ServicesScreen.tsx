@@ -15,7 +15,6 @@ import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
-  TextInput,
   FlatList,
   StyleSheet,
   TouchableOpacity,
@@ -28,6 +27,7 @@ import { serviceProviderService } from '@/services/serviceProviderService';
 import { Spinner } from '@/components/common/Spinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ScreenWrapper } from '@/components/common/ScreenWrapper';
+import { CompactHeader } from '@/components/common/CompactHeader';
 import { useThemeColors, ThemeColors } from '@/theme/colors';
 import { FontSize, FontWeight } from '@/theme/typography';
 import { BorderRadius, Spacing } from '@/theme/spacing';
@@ -155,7 +155,7 @@ function ServiceProviderCard({ provider }: { provider: ServiceProviderResult }) 
 }
 
 /**
- * Renders the Services tab: a search bar, a single "Category" button that
+ * Renders the Services tab: a compact header whose search icon expands into the search box, a single "Category" button that
  * opens a modal picker (mirroring `CompanyDirectorySection`'s sector
  * picker), and the resulting list of local service providers. Reads no
  * route params; `navigation` is unused (no detail drill-down — a card's
@@ -189,19 +189,14 @@ export function ServicesScreen() {
 
   return (
     <ScreenWrapper>
-      <View style={styles.header}>
-        <Text style={styles.title}>Local Services</Text>
-        <Text style={styles.subtitle}>Find lawyers, plumbers, mechanics & more near you</Text>
-      </View>
+      <CompactHeader
+        title="Local Services"
+        subtitle="Lawyers, plumbers, mechanics & more"
+        search={{ value: search, onChangeText: setSearch, placeholder: 'Search services, providers, or areas...' }}
+      />
 
+      {/* Search text comes from the header; only the category picker lives here. */}
       <View style={styles.searchBar}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search services, providers, or areas..."
-          placeholderTextColor={Colors.textMuted}
-          value={search}
-          onChangeText={setSearch}
-        />
         <TouchableOpacity style={styles.categoryButton} onPress={() => setCategoryModalOpen(true)} activeOpacity={0.75}>
           <Ionicons name="filter-outline" size={15} color={Colors.primary} />
           <Text style={styles.categoryButtonText} numberOfLines={1}>{activeCategoryLabel}</Text>
@@ -280,26 +275,13 @@ function CategoryOption({ label, isActive, onPress }: { label: string; isActive:
 }
 
 const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
-  header: { padding: Spacing[5], backgroundColor: Colors.primary },
-  title: { fontSize: FontSize.xl, fontWeight: FontWeight.bold, color: Colors.white },
-  subtitle: { fontSize: FontSize.sm, color: 'rgba(255,255,255,0.8)', marginTop: 2 },
-
+  // Category-picker strip under the header (search text lives in the header)
   searchBar: {
-    padding: Spacing[4],
+    paddingHorizontal: Spacing[4],
+    paddingVertical: Spacing[2],
     backgroundColor: Colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,
-    gap: Spacing[2],
-  },
-  searchInput: {
-    height: 44,
-    backgroundColor: Colors.background,
-    borderRadius: BorderRadius.md,
-    paddingHorizontal: Spacing[4],
-    fontSize: FontSize.base,
-    color: Colors.text,
-    borderWidth: 1,
-    borderColor: Colors.border,
   },
   categoryButton: {
     flexDirection: 'row',

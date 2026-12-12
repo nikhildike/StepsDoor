@@ -3,7 +3,7 @@
  *
  * Root screen of the "Home" bottom tab (and the app's launch screen — see
  * `initialRouteName="Home"` on `AppNavigator`'s Tab.Navigator). Owns the
- * "StepsDoor" / "Latest Jobs in India" branding header, a keyword search
+ * "StepsDoor" / "Latest Jobs in India" compact branding header (`CompactHeader`) whose search icon expands into a keyword search
  * bar (folded in from the former standalone "Search" tab — shares
  * `useJobs`/jobStore's filter state with the Jobs tab's own search box,
  * same as it always did), and — while not searching — a "What's New" feed
@@ -27,7 +27,7 @@
  * doesn't have to guess which tab a keyword belongs to.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, TextInput, ScrollView, Image, StyleSheet, TouchableOpacity, Linking } from 'react-native';
+import { View, Text, ScrollView, Image, StyleSheet, TouchableOpacity, Linking } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { jobService } from '@/services/jobService';
 import { storeService } from '@/services/storeService';
@@ -44,6 +44,7 @@ import { ALL_STORES, ALL_RETAIL_STORES, StoreEntry } from '@/screens/shopping/Sh
 import { Spinner } from '@/components/common/Spinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ScreenWrapper } from '@/components/common/ScreenWrapper';
+import { CompactHeader } from '@/components/common/CompactHeader';
 import { useThemeColors, ThemeColors } from '@/theme/colors';
 import { FontSize, FontWeight } from '@/theme/typography';
 import { BorderRadius, Spacing } from '@/theme/spacing';
@@ -212,7 +213,7 @@ function StoreResultCard({ store }: { store: StoreEntry & { groupLabel: string }
 }
 
 /**
- * Renders the Home tab: branded header, search bar, then either combined
+ * Renders the Home tab: compact branded header with an expandable search box, then either combined
  * cross-section search results (search box non-empty — Jobs, Tenders, and
  * Shopping, each its own labeled section) or a "What's New" feed of
  * recently posted jobs/stores/offers (search box empty). Reads no route
@@ -355,23 +356,17 @@ export function HomeTabScreen() {
 
   return (
     <ScreenWrapper>
-      <View style={styles.header}>
-        <Text style={styles.greeting}>StepsDoor</Text>
-        {/* Subtitle reflects the user's role — contractors see tender-focused copy */}
-        <Text style={styles.subtitle}>
-          {isContractor ? 'Latest Tenders in India' : 'Latest Jobs in India'}
-        </Text>
-      </View>
-
-      <View style={styles.searchBar}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder={isContractor ? 'Search tenders, govt jobs...' : 'Search jobs, tenders, stores...'}
-          placeholderTextColor={Colors.textMuted}
-          value={filters.search}
-          onChangeText={(text) => setFilters({ search: text })}
-        />
-      </View>
+      {/* Compact bar; the search icon expands into the cross-section search box.
+          Subtitle reflects the user's role — contractors see tender-focused copy. */}
+      <CompactHeader
+        title="StepsDoor"
+        subtitle={isContractor ? 'Latest Tenders in India' : 'Latest Jobs in India'}
+        search={{
+          value: filters.search,
+          onChangeText: (text) => setFilters({ search: text }),
+          placeholder: isContractor ? 'Search tenders, govt jobs...' : 'Search jobs, tenders, stores...',
+        }}
+      />
 
       {isSearching ? (
         // Guests always get the results list, which carries the tenders sign-in prompt —
@@ -475,20 +470,6 @@ export function HomeTabScreen() {
 }
 
 const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
-  header: { padding: Spacing[5], backgroundColor: Colors.primary },
-  greeting: { fontSize: FontSize.xl, fontWeight: FontWeight.bold, color: Colors.white },
-  subtitle: { fontSize: FontSize.sm, color: 'rgba(255,255,255,0.8)', marginTop: 2 },
-  searchBar: { padding: Spacing[4], backgroundColor: Colors.surface, borderBottomWidth: 1, borderBottomColor: Colors.border },
-  searchInput: {
-    height: 44,
-    backgroundColor: Colors.background,
-    borderRadius: BorderRadius.md,
-    paddingHorizontal: Spacing[4],
-    fontSize: FontSize.base,
-    color: Colors.text,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
   list: { padding: Spacing[4] },
   section: { marginBottom: Spacing[5] },
   sectionHeading: {

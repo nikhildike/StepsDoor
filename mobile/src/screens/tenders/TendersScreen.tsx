@@ -2,7 +2,8 @@
  * TendersScreen.tsx
  *
  * List screen for the "Tenders" bottom tab: a searchable, filterable feed
- * of government tender listings — search box plus "All States" (fetched
+ * of government tender listings — a compact blue `CompactHeader` whose search
+ * icon expands into the search box, plus "All States" (fetched
  * from `GET /tenders/states/`, since `Tender.state` is free-text scraped
  * data) and "All Categories" (hardcoded, mirroring the backend's fixed
  * `TenderCategory` enum) picker buttons. Root screen of that tab's stack
@@ -10,19 +11,19 @@
  * guests see a `MembersOnly` sign-in prompt and no API calls are made.
  */
 import React, { useEffect, useState } from 'react';
-import { FlatList, StyleSheet, View, TextInput } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import { tenderService } from '@/services/tenderService';
 import { TenderCard } from '@/components/tenders/TenderCard';
 import { FilterPickerButton, FilterOption } from '@/components/common/FilterPickerButton';
 import { Spinner } from '@/components/common/Spinner';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ScreenWrapper } from '@/components/common/ScreenWrapper';
+import { CompactHeader } from '@/components/common/CompactHeader';
 import { MembersOnly } from '@/components/common/MembersOnly';
 import { useAuth } from '@/hooks/useAuth';
 import { useSavedTenders } from '@/hooks/useSavedTenders';
 import { useThemeColors, ThemeColors } from '@/theme/colors';
-import { FontSize } from '@/theme/typography';
-import { BorderRadius, Spacing } from '@/theme/spacing';
+import { Spacing } from '@/theme/spacing';
 
 interface Tender {
   id: number;
@@ -100,6 +101,8 @@ export function TendersScreen({ navigation }: { navigation: any }) {
   if (!isAuthenticated) {
     return (
       <ScreenWrapper>
+        {/* Title only: guests have nothing to search */}
+        <CompactHeader title="Tenders" />
         <MembersOnly what="the latest government tenders" />
       </ScreenWrapper>
     );
@@ -107,14 +110,9 @@ export function TendersScreen({ navigation }: { navigation: any }) {
 
   return (
     <ScreenWrapper>
+      <CompactHeader title="Tenders" search={{ value: search, onChangeText: setSearch, placeholder: 'Search tenders...' }} />
+      {/* Search text comes from the header; only the filters live here. */}
       <View style={styles.searchBar}>
-        <TextInput
-          style={styles.input}
-          placeholder="Search tenders..."
-          placeholderTextColor={Colors.textMuted}
-          value={search}
-          onChangeText={setSearch}
-        />
         <View style={styles.filterRow}>
           <FilterPickerButton
             icon="location-outline"
@@ -166,17 +164,8 @@ export function TendersScreen({ navigation }: { navigation: any }) {
 }
 
 const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
-  searchBar: { padding: Spacing[4], backgroundColor: Colors.surface, borderBottomWidth: 1, borderBottomColor: Colors.border, gap: Spacing[2] },
-  input: {
-    height: 44,
-    backgroundColor: Colors.background,
-    borderRadius: BorderRadius.md,
-    paddingHorizontal: Spacing[4],
-    fontSize: FontSize.base,
-    color: Colors.text,
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
+  // Filter strip under the header (search text lives in the header)
+  searchBar: { paddingHorizontal: Spacing[4], paddingVertical: Spacing[2], backgroundColor: Colors.surface, borderBottomWidth: 1, borderBottomColor: Colors.border },
   filterRow: { flexDirection: 'row', gap: Spacing[2] },
   list: { padding: Spacing[4] },
 });
