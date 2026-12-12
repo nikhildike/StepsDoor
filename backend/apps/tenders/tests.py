@@ -3,7 +3,7 @@ Tests for the scrape pipeline's run bookkeeping and listing expiry.
 
 Covers the pieces that decide what users see and what admins monitor, without
 hitting any real portal:
-  - scrapers.spiders.generic_tender_spider (NIC markup, from saved real pages in test_fixtures/)
+  - scrapers.spiders.generic_tender_spider (classic and GePNIC 2.x NIC markup, from saved real pages in test_fixtures/)
   - scrapers.pipelines._parse_dt / _is_open (IST dates, deadline visibility)
   - scrapers.pipelines.ScraperLogPipeline (final run status + last_scraped_at)
   - apps.tenders.scraping.run_source (crash/timeout handling, subprocess mocked)
@@ -25,16 +25,26 @@ from apps.tenders.models import ScraperLog, ScraperSource, Tender
 from apps.tenders.scraping import run_source
 from apps.tenders.tasks import expire_stale_listings
 from scrapers.pipelines import ScraperLogPipeline, _is_open, _parse_deadline, _parse_dt
+from scrapers import nic_browser
 from scrapers.spiders.generic_tender_spider import GenericTenderSpider
 
-# Real pages saved from etenders.hry.nic.in (24 Nov 2026): the NIC home page,
+# Real pages saved from etenders.hry.nic.in (24 Nov 2026): the classic NIC home page,
 # one tender's detail page, and the page a detail link returns without the session.
+# nic2_tender_detail.html (12 Dec 2026) is a GePNIC 2.x detail page as rendered by
+# headless Chromium after "Expand All" (scripts, styles and SVG icons stripped).
 FIXTURES = Path(__file__).parent / 'test_fixtures'
 
 
 def fixture_response(name, url):
     """Wrap a saved HTML fixture in a Scrapy HtmlResponse as if downloaded from `url`."""
     return HtmlResponse(url=url, body=(FIXTURES / name).read_bytes(), encoding='utf-8')
+
+
+def collect(async_gen):
+    """Run an async-generator spider callback (e.g. GenericTenderSpider.parse) to completion and list its output."""
+    async def drain():
+        return [x async for x in async_gen]
+    return asyncio.run(drain())
 
 
 class GenericTenderSpiderTests(TestCase):
@@ -57,7 +67,7 @@ class GenericTenderSpiderTests(TestCase):
 
     def test_listing_follows_only_latest_tender_rows(self):
         """Only the 10 Latest Tenders rows are followed — not corrigenda or layout tables."""
-        requests = list(self.spider.parse(fixture_response('nic_home.html', self.HOME)))
+        requests = collect(self.spider.parse(fixture_response('nic_home.html', self.HOME)))
         self.assertEqual(len(requests), 10)
         first = requests[0].cb_kwargs['listing']
         self.assertTrue(first['title'].startswith('Repair of various damaged streets'))  # serial "1." stripped
@@ -83,6 +93,62 @@ class GenericTenderSpiderTests(TestCase):
         with self.assertLogs('scrapers.spiders.generic_tender_spider', level='ERROR'):
             items = list(self.spider.parse_detail(fixture_response('nic_session_timeout.html', self.HOME), listing))
         self.assertEqual(items, [])
+
+    def test_unknown_page_logs_error_and_yields_nothing(self):
+        """A page that is neither classic NIC nor the new interface fails loudly (run ends FAILED)."""
+        page = HtmlResponse(url=self.HOME, body=b'<html><body>Welcome</body></html>', encoding='utf-8')
+        with self.assertLogs('scrapers.spiders.generic_tender_spider', level='ERROR'):
+            self.assertEqual(collect(self.spider.parse(page)), [])
+
+
+class NewInterfaceTenderSpiderTests(TestCase):
+    """GePNIC 2.x portals: rendered-page parsing and the browser hand-off (no browser, no network)."""
+
+    APP = 'https://etenders.hry.nic.in/nicgep/app'
+    HOME = 'https://etenders.hry.nic.in/#/'
+    LISTING = {'title': 'x', 'reference_number': 'ref', 'submission_deadline': '', 'opening_date': '', 'portal_home': HOME}
+
+    def setUp(self):
+        """Spider configured the way run_source() launches it for a bare-domain source."""
+        self.spider = GenericTenderSpider(start_url='https://etenders.hry.nic.in', source_portal='etenders.hry.nic.in')
+        self.detail_html = (FIXTURES / 'nic2_tender_detail.html').read_text(encoding='utf-8')
+
+    def test_rendered_detail_page_yields_complete_item(self):
+        """Header rows ("Tender ID :") and section tables both map onto the Tender item fields."""
+        items = list(self.spider.parse_new_ui_detail(self.detail_html, self.LISTING))
+        self.assertEqual(len(items), 1)
+        item = items[0]
+        self.assertEqual(item['tender_id'], '2026_HRY_560486_3')
+        self.assertEqual(item['organisation'], 'Haryana Government / PCCF Office / CF North Ambala / DFO Morni-Pinjore')
+        self.assertTrue(item['title'].startswith('Construction of Bourdary Wall Range Office'))
+        self.assertEqual(item['estimated_value'], 693130.0)
+        self.assertEqual(item['emd_amount'], 13863.0)
+        self.assertEqual(item['document_fee'], 2000.0)
+        self.assertEqual(item['published_at'], '12-Dec-2026 12:00 PM')
+        self.assertEqual(item['submission_deadline'], '17-Dec-2026 12:30 PM')
+        self.assertEqual(item['opening_date'], '17-Dec-2026 01:30 PM')
+        self.assertEqual(item['district'], 'Pinjore')
+        self.assertEqual(item['category'], 'civil')
+        self.assertEqual(item['source_url'], self.HOME)
+
+    def test_new_interface_is_rendered_in_browser_and_deduplicated(self):
+        """A classic page loading nggepnic_home_service goes to the browser; a tender opened twice is saved once."""
+        page = HtmlResponse(
+            url=self.APP, encoding='utf-8',
+            body=b'<html><script>var warName = "nggepnic_home_service/";</script>Login</html>',
+        )
+        row = {'title': 'Construction', 'reference_number': 'r', 'submission_deadline': '', 'opening_date': ''}
+        render = nic_browser.PortalRender(
+            home_url=self.HOME,
+            tenders=[nic_browser.RenderedTender(row, self.detail_html)] * 2,
+            errors=["Detail page for 'Other' did not load: Timeout"],
+        )
+        with mock.patch.object(nic_browser, 'collect_latest_tenders', return_value=render) as browser, \
+                self.assertLogs('scrapers.spiders.generic_tender_spider', level='ERROR') as logs:
+            items = collect(self.spider.parse(page))
+        self.assertEqual(browser.call_args.args[0], self.APP)
+        self.assertEqual([i['tender_id'] for i in items], ['2026_HRY_560486_3'])
+        self.assertIn('did not load', logs.output[0])  # browser problems are logged, so the run is PARTIAL
 
 
 class ParseDateTests(TestCase):
