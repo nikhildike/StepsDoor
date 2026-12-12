@@ -9,15 +9,21 @@
  * known from the very first screen, then reports completion via `onReady`.
  */
 import React, { useEffect } from 'react';
-import { View, Text, Image, StyleSheet } from 'react-native';
-import { useThemeColors, ThemeColors } from '@/theme/colors';
+import { View, Text, Image, StyleSheet, useWindowDimensions } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { FontSize } from '@/theme/typography';
+import { Spacing } from '@/theme/spacing';
 import { useAuthStore } from '@/store/authStore';
 import { useThemeStore } from '@/store/themeStore';
 
 interface Props {
   onReady: () => void;
 }
+
+// The logo artwork's own dark navy background. The splash uses it in both
+// light and dark theme (and app.json's native splash uses the same value), so
+// the logo's faded edges melt into the screen with no visible box.
+const SPLASH_NAVY = '#01091C';
 
 /**
  * Renders the StepsDoor splash/logo screen while checking for a persisted
@@ -34,8 +40,11 @@ export function SplashScreen({ onReady }: Props) {
   const { loadFromStorage } = useAuthStore();
   // Rehydrates the persisted theme preference (see store/themeStore.ts).
   const loadTheme = useThemeStore((s) => s.loadFromStorage);
-  const Colors = useThemeColors();
-  const styles = makeStyles(Colors);
+  // Logo fills the screen width: its outer ~14% on each side is the faded navy
+  // margin, so the artwork itself ends up ~70% wide with soft edges. Capped by
+  // height so the tagline still fits (short/landscape screens).
+  const { width, height } = useWindowDimensions();
+  const logoSize = Math.min(width, height * 0.75);
 
   // On mount: hydrate auth + theme state from AsyncStorage in parallel,
   // then, after a short delay (to let the splash branding show), tell
@@ -48,10 +57,15 @@ export function SplashScreen({ onReady }: Props) {
 
   return (
     <View style={styles.container}>
-      {/* Dark-background logo — matches the primary-colour splash background */}
+      {/* White status-bar icons on the navy background, whatever the theme;
+          App's own StatusBar takes over again when this screen unmounts. */}
+      <StatusBar style="light" />
+      {/* splash-logo.png is the dark-background logo padded with its own navy,
+          with rounded corners that fade to transparent (a feathered alpha
+          mask), so it blends into SPLASH_NAVY instead of showing a square. */}
       <Image
-        source={require('../../../assets/stepsdoor logo1 dark background.jpg')}
-        style={styles.logo}
+        source={require('../../../assets/images/splash-logo.png')}
+        style={{ width: logoSize, height: logoSize }}
         resizeMode="contain"
       />
       <Text style={styles.tagline}>Jobs & Tenders in India</Text>
@@ -59,19 +73,9 @@ export function SplashScreen({ onReady }: Props) {
   );
 }
 
-const makeStyles = (Colors: ThemeColors) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
-  // Fixed width with auto-proportioned height; resizeMode="contain" handles the aspect ratio.
-  // The shadow creates a soft glow that matches the primary background, blurring the JPG edges
-  // into the splash colour so the logo looks like it belongs rather than a pasted rectangle.
-  logo: {
-    width: 240,
-    height: 100,
-    shadowColor: '#1a56db',   // close to Colors.primary — blurs the border into the background
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 1,
-    shadowRadius: 18,
-    elevation: 0,             // Android elevation casts a directional shadow — keep it off here
-  },
-  tagline: { fontSize: FontSize.base, color: 'rgba(255,255,255,0.8)', marginTop: 16 },
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: SPLASH_NAVY, alignItems: 'center', justifyContent: 'center' },
+  // The logo is sized inline from the screen (see logoSize). Negative margin
+  // pulls the tagline up into the logo's transparent bottom fade.
+  tagline: { fontSize: FontSize.base, color: 'rgba(255,255,255,0.8)', marginTop: -Spacing[8] },
 });
